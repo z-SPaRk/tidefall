@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Tidefall</title>
+<meta name="claude:search" content="Tidefall is a browser first-person tactical shooter set in a vast forest with a creek, abandoned camps, enemy watchtowers and a final base by the water. You lead a squad of five allies with a radial command wheel, repair and hack devices, and fight enemies with realistic ballistics and hit zones. The player character can be customized in 3D. It runs on phones with touch controls and on desktop; the interface is in Russian.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#171b15">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-mode="load">
+<canvas id="c"></canvas>
+<div id="touch"></div>
+
+<div id="hud">
+  <div id="fx-water"></div>
+  <div id="fx-low"></div>
+  <div id="fx-hurt"></div>
+  <div id="scope"><i class="lens"></i><i class="h"></i><i class="v"></i></div>
+  <div id="dmg"></div>
+  <div id="cross"></div>
+  <div id="hit"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M6 6l9 9M34 6l-9 9M6 34l9-9M34 34l-9-9"/></svg><b></b></div>
+
+  <div id="topleft">
+    <canvas id="map" width="240" height="240" aria-label="Мини-карта"></canvas>
+    <div id="squad"><div class="rows"></div><div class="order"></div></div>
+  </div>
+
+  <div id="topmid">
+    <div id="objective">
+      <div class="txt"></div>
+      <div class="nav"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2l6 15-6-4-6 4z"/></svg><span></span></div>
+    </div>
+    <div id="toasts" role="status"></div>
+  </div>
+
+  <div id="mid">
+    <button id="ctx" type="button"><kbd>E</kbd><span></span></button>
+    <div id="chan"><span></span><i><b></b></i></div>
+  </div>
+
+  <div id="stat">
+    <div id="vitals">
+      <div class="bar hp"><span>Здоровье</span><i><b></b></i><em></em></div>
+      <div class="bar ar"><span>Броня</span><i><b></b></i><em></em></div>
+      <div class="cnt"><span>Аптечки <b data-k="medkits">0</b></span><span>Бинты <b data-k="bandages">0</b></span><span>Гранаты <b data-k="grenades">0</b></span></div>
+    </div>
+    <div id="weapon"><div class="nm"></div><div class="am"><b></b><span></span></div></div>
+  </div>
+
+  <div id="rotate">Поверните телефон горизонтально</div>
+  <div id="note"><h3></h3><p></p><button type="button" class="btn">Закрыть <kbd>E</kbd></button></div>
+  <div id="wheel"></div>
+</div>
+
+<section class="screen" id="scr-load"><div class="loadbox"><h1>TIDEFALL</h1><div class="lb"><i></i></div><p id="load-text">Загрузка</p></div></section>
+
+<section class="screen side" id="scr-menu">
+  <div class="panel">
+    <header><h1>TIDEFALL</h1><p>Лес, ручей и пять человек, которые идут за вами</p></header>
+    <nav>
+      <button class="btn primary" type="button" data-act="play">Играть</button>
+      <button class="btn" type="button" data-act="new" hidden>Новая игра</button>
+      <button class="btn" type="button" data-act="custom">Кастомизация персонажа</button>
+      <button class="btn" type="button" data-act="help">Управление</button>
+      <button class="btn" type="button" disabled>Мультиплеер — скоро</button>
+    </nav>
+    <p class="warn" id="menu-warn" hidden></p>
+  </div>
+</section>
+
+<section class="screen side" id="scr-pause">
+  <div class="panel">
+    <header><h2>Пауза</h2><p id="pause-obj"></p></header>
+    <nav>
+      <button class="btn primary" type="button" data-act="resume">Продолжить</button>
+      <button class="btn" type="button" data-act="help">Управление</button>
+      <button class="btn" type="button" data-act="menu">В меню</button>
+    </nav>
+  </div>
+</section>
+
+<section class="screen mid" id="scr-dead">
+  <div class="panel">
+    <h2>Вы погибли</h2>
+    <nav>
+      <button class="btn primary" type="button" data-act="respawn">С контрольной точки</button>
+      <button class="btn" type="button" data-act="menu">В меню</button>
+    </nav>
+  </div>
+</section>
+
+<section class="screen mid" id="scr-win">
+  <div class="panel">
+    <h2>Операция завершена</h2>
+    <dl id="win-stats"></dl>
+    <nav>
+      <button class="btn primary" type="button" data-act="new">Новая игра</button>
+      <button class="btn" type="button" data-act="menu">В меню</button>
+    </nav>
+  </div>
+</section>
+
+<section class="screen" id="scr-custom">
+  <div class="view" id="cust-view"><p class="hint" id="cust-hint"></p></div>
+  <div class="cpanel">
+    <h2>Кастомизация персонажа</h2>
+    <div class="tabs" id="cust-tabs" role="tablist"></div>
+    <div class="chips" id="cust-chips"></div>
+    <footer>
+      <button class="btn" type="button" data-act="cust-random">Случайно</button>
+      <button class="btn" type="button" data-act="cust-reset">Сброс</button>
+      <button class="btn primary" type="button" data-act="cust-done">Готово</button>
+    </footer>
+  </div>
+</section>
+
+<section class="screen" id="scr-help">
+  <div class="hpanel">
+    <header><h2>Управление</h2><button class="btn" type="button" data-act="help-close">Назад</button></header>
+    <div class="cols">
+      <div><h3>Клавиатура и мышь</h3>
+        <dl class="keys">
+          <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Движение</dd>
+          <dt>Мышь</dt><dd>Обзор</dd>
+          <dt><kbd>ЛКМ</kbd></dt><dd>Огонь</dd>
+          <dt><kbd>ПКМ</kbd></dt><dd>Прицеливание</dd>
+          <dt><kbd>Shift</kbd></dt><dd>Бег</dd>
+          <dt><kbd>Пробел</kbd></dt><dd>Прыжок</dd>
+          <dt><kbd>C</kbd></dt><dd>Присесть</dd>
+          <dt><kbd>R</kbd></dt><dd>Перезарядка</dd>
+          <dt><kbd>E</kbd></dt><dd>Взять, использовать</dd>
+          <dt><kbd>H</kbd></dt><dd>Лечение</dd>
+          <dt><kbd>G</kbd></dt><dd>Бросок</dd>
+          <dt><kbd>1</kbd>–<kbd>6</kbd></dt><dd>Оружие</dd>
+          <dt><kbd>Q</kbd> удерживать</dt><dd>Команды отряду</dd>
+          <dt><kbd>Esc</kbd></dt><dd>Пауза</dd>
+        </dl>
+      </div>
+      <div><h3>Сенсорный экран</h3>
+        <dl class="keys">
+          <dt>Слева внизу</dt><dd>Стик движения</dd>
+          <dt>Правая половина</dt><dd>Проведите пальцем, чтобы осмотреться</dd>
+          <dt>Справа внизу</dt><dd>Огонь, прицел, прыжок, присед, перезарядка</dd>
+          <dt>Справа вверху</dt><dd>Пауза и команды отряду</dd>
+          <dt>Под прицелом</dt><dd>Кнопка «Взять предмет»</dd>
+          <dt>Колесо команд</dt><dd>Коснитесь нужного сектора, центр закрывает</dd>
+        </dl>
+        <p class="tip">Держите телефон горизонтально.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
